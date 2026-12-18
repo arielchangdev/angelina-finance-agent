@@ -653,7 +653,15 @@ async def store_to_knowledge(text):
         return False
 
 async def main():
-    """Main orchestration function."""
+    """Main orchestration function.
+
+    Returns True only if the final report was delivered to Telegram, False if the
+    run ended without delivering it (no report generated, or the send failed).
+    Callers such as failover.py use this to decide whether a push really happened.
+    Unexpected errors still propagate as exceptions. Steps after delivery (Sheets,
+    heartbeat stamp, knowledge-base store) are non-critical and never change the
+    result.
+    """
     print("=" * 60)
     print(f"📊 Daily Market Analysis - {datetime.now(TW_TZ).strftime('%Y-%m-%d %H:%M')}")
     print("=" * 60)
@@ -697,7 +705,7 @@ async def main():
     report = await generate_report(market_data, knowledge)
     if not report:
         print("  ✗ Failed to generate report. Exiting.")
-        return
+        return False
 
     print(f"  ✓ Report generated: {len(report)} chars")
 
@@ -772,6 +780,7 @@ async def main():
     print("\n" + "=" * 60)
     print("✅ Daily analysis complete!")
     print("=" * 60)
+    return bool(success)
 
 
 if __name__ == '__main__':

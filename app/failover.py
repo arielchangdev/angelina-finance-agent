@@ -27,9 +27,19 @@ def _is_quota_error(exc: Exception) -> bool:
 
 async def _run_analysis_and_push() -> bool:
     try:
-        await run_daily_analysis()
-        write_last_push_date()  # dedup marker: a successful push happened today
-        return True
+        delivered = await run_daily_analysis()
+        # Only an explicit True means the report reached Telegram. main() used to
+        # return None on every path (including "no report generated" and "Telegram
+        # send failed"), which was indistinguishable from success and wrote the
+        # dedup marker for a push that never happened, making the other node skip
+        # its backup. Anything else (False, None, ...) leaves the marker alone.
+        if delivered is True:
+            write_last_push_date()  # dedup marker: a successful push happened today
+            return True
+        logger.warning("push_marker_skipped",
+                       reason="daily_analysis_did_not_deliver",
+                       result=repr(delivered))
+        return False
     except Exception as exc:  # noqa: BLE001
         if _is_quota_error(exc):
             logger.warning("gemini_quota_exhausted", error=str(exc))
